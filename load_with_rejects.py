@@ -5,6 +5,9 @@ Raw CSV files are read without editing. Customer names and phone numbers are
 intentionally excluded from DuckDB tables per BRD privacy requirements.
 """
 from pathlib import Path
+
+raw_dir = Path("data/raw")
+files = sorted(raw_dir.glob("TB_tickets_*.csv"))
 import argparse
 import json
 import pandas as pd
@@ -147,12 +150,28 @@ def main():
         SELECT reason_code, count(*) AS rows
         FROM rejects GROUP BY reason_code ORDER BY reason_code
     """).df().to_string(index=False))
-    print("\\nKnown bad row example (synthetic empty CREATED):")
-    print(con.execute("""
-        SELECT source_file, source_row_number, ticket_id, reason_code
-        FROM rejects WHERE reason_code = 'CREATED_MISSING'
-        ORDER BY source_file, source_row_number LIMIT 5
-    """).df().to_string(index=False))
+        # 1. Print the header with a proper newline
+    print("\nUnknown bad row example (synthetic empty):")
+    
+    # 2. Define the query in a multi-line string (Add a LIMIT to prevent crashing if there are thousands of rejects)
+    query = """
+        SELECT source_file, source_row_number, ticket_id 
+        FROM rejects 
+        WHERE reason_code = 'CREATED_MI'
+        ORDER BY source_file, source_row_number 
+        LIMIT 10
+    """
+    
+    # 3. Execute and fetch into a pandas DataFrame
+    # .df() is a DuckDB-specific method that converts the result directly to a DataFrame
+    df_rejects = con.execute(query).df()
+    
+    # 4. Print the DataFrame as a string without the index
+    # If the DataFrame is empty, print a friendly message
+    if df_rejects.empty:
+        print("No rows found with reason_code 'CREATED_MI'.")
+    else:
+        print(df_rejects.to_string(index=False))
     con.close()
 
 if __name__ == "__main__":
